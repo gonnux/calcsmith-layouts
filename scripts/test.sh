@@ -55,6 +55,12 @@ expect() {
     fi
 }
 
+no_tmp_sibling() {
+    for p in "$1".tmp.*; do
+        if [ -e "$p" ] || [ -L "$p" ]; then return 1; fi
+    done
+}
+
 check() {
     sh "$repo/scripts/check.sh" "$tools"
 }
@@ -96,6 +102,10 @@ printf '{' >"$repo/layouts/broken.json"
 expect "broken.json" 1 'broken.json' 'not a valid layout' -- check
 
 reset_layouts
+printf '{"format":1,"name":"  ","grid":{"columns":1,"rows":1},"buttons":[]}\n' >"$repo/layouts/blank-name.json"
+expect "blank-name.json" 1 'blank-name.json: name is empty' -- check
+
+reset_layouts
 layout '' "$(btn 0 0 a),$(btn 0 0 b)" >"$repo/layouts/overlap.json"
 expect "overlap.json" 1 'overlap.json: buttons[1]: overlaps buttons[0]' -- check
 
@@ -122,7 +132,7 @@ rm -rf -- "$work/dist"
 if sh "$repo/scripts/build-dist.sh" "$tools" "$work/dist" >"$work/out" 2>&1 \
     && grep -q '"vat-korea"' "$work/dist/index.json" \
     && cmp -s -- "$root/layouts/vat-korea.json" "$work/dist/layouts/vat-korea.json" \
-    && [ ! -e "$work/dist/index.json.tmp" ]; then
+    && no_tmp_sibling "$work/dist"; then
     echo "PASS  build-dist.sh writes index.json and copies layouts"
 else
     echo "FAIL  build-dist.sh"
@@ -130,7 +140,7 @@ else
     failures=$((failures + 1))
 fi
 
-# 검사는 통과하고 index 단계만 실패하게 만든 도구로, 이전 결과가 그대로 남는지 본다.
+# 도구는 두 번 다 성공하고 index.json 을 만든 뒤 layouts/ 복사가 실패하게 해서, 이전 결과가 그대로 남는지 본다.
 reset_layouts
 stub="$work/stub-tools"
 mkdir -p "$stub"
@@ -139,23 +149,27 @@ cat >"$stub/calcsmith-index" <<STUB
 #!/bin/sh
 n=\$(cat "$stub/count" 2>/dev/null || echo 0)
 echo \$((n + 1)) >"$stub/count"
-if [ "\$n" -ge 1 ]; then exit 1; fi
-exec "$tools/calcsmith-index" "\$@"
+"$tools/calcsmith-index" "\$@" || exit
+if [ "\$n" -ge 1 ]; then chmod 000 "$repo/layouts/vat-korea.json"; fi
 STUB
 chmod +x "$stub/calcsmith-index"
 keep="$work/keep"
 mkdir -p "$keep/layouts"
 printf 'old index\n' >"$keep/index.json"
 printf 'old layout\n' >"$keep/layouts/old.json"
-expect "build-dist.sh fails when the index step fails after the check" 1 -- sh "$repo/scripts/build-dist.sh" "$stub" "$keep"
-if [ "$(cat "$keep/index.json")" = "old index" ] \
+expect "build-dist.sh fails when copying fails after index.json was written" 1 'vat-korea.json' -- \
+    sh "$repo/scripts/build-dist.sh" "$stub" "$keep"
+chmod 644 "$repo/layouts/vat-korea.json"
+if [ "$(cat "$stub/count")" -eq 2 ] \
+    && [ "$(cat "$keep/index.json")" = "old index" ] \
     && [ "$(cat "$keep/layouts/old.json")" = "old layout" ] \
     && [ "$(ls "$keep/layouts" | wc -l)" -eq 1 ] \
-    && [ "$(ls "$work" | grep -c '^keep')" -eq 1 ]; then
-    echo "PASS  failed build step leaves the existing output folder as it was"
+    && [ "$(ls "$keep" | wc -l)" -eq 2 ] \
+    && no_tmp_sibling "$keep"; then
+    echo "PASS  failed copy step leaves the existing output folder as it was"
 else
-    echo "FAIL  failed build step changed the output folder or left a temporary folder"
-    ls "$work"
+    echo "FAIL  failed copy step changed the output folder or left a temporary folder"
+    ls -R "$work"
     failures=$((failures + 1))
 fi
 
@@ -173,6 +187,20 @@ else
     sed 's/^/      /' "$work/out"
     failures=$((failures + 1))
 fi
+
+# 레포 루트나 / 를 출력 폴더로 받으면 layouts/ 를 지워 버리므로 시작 전에 거절해야 한다.
+reset_layouts
+layouts_id=$(ls -di "$repo/layouts")
+for case_out in "" / . scripts/..; do
+    expect "build-dist.sh refuses output '$case_out'" 2 'usage' -- \
+        sh -c 'cd "$1" && sh scripts/build-dist.sh "$2" "$3"' _ "$repo" "$tools" "$case_out"
+    if [ "$(ls -di "$repo/layouts")" != "$layouts_id" ] \
+        || ! cmp -s -- "$root/layouts/vat-korea.json" "$repo/layouts/vat-korea.json" \
+        || [ -e "$repo/index.json" ]; then
+        echo "FAIL  build-dist.sh with output '$case_out' touched the real layouts/"
+        failures=$((failures + 1))
+    fi
+done
 
 printf '{' >"$repo/layouts/broken.json"
 rm -rf -- "$work/dist-bad"

@@ -6,16 +6,47 @@ if [ "$#" -ne 2 ]; then
     echo "usage: $0 <tools dir> <output dir>" >&2
     exit 2
 fi
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 tools=$(CDPATH= cd -- "$1" && pwd)
-out=$2
-while [ "$out" != "/" ] && [ "${out%/}" != "$out" ]; do
-    out=${out%/}
-done
-case "$out" in
-    /*) ;;
-    *) out="$PWD/$out" ;;
-esac
+
+# 있는 폴더는 심볼릭 링크를 풀고, 아직 없는 폴더는 mkdir -p 로 만들어질 그대로 이어 붙인다.
+# 그래야 x/.. 나 링크/.. 처럼 써도 나중에 지울 폴더와 같은 경로가 나온다.
+resolve() {
+    case "$1" in
+        /*) cur= ;;
+        *) cur=$(pwd -P) ;;
+    esac
+    rest=$1
+    while [ -n "$rest" ]; do
+        part=${rest%%/*}
+        if [ "$part" = "$rest" ]; then rest=; else rest=${rest#*/}; fi
+        case "$part" in
+            '' | .) continue ;;
+            ..)
+                if [ -d "$cur/.." ]; then
+                    cur=$(CDPATH= cd -- "$cur/.." && pwd -P)
+                else
+                    cur=${cur%/*}
+                fi
+                ;;
+            *)
+                cur="$cur/$part"
+                if [ -d "$cur" ]; then
+                    cur=$(CDPATH= cd -- "$cur" && pwd -P)
+                fi
+                ;;
+        esac
+        if [ "$cur" = / ]; then cur=; fi
+    done
+    printf '%s\n' "${cur:-/}"
+}
+
+out=$(resolve "$2")
+if [ -z "$2" ] || [ "$out" = / ] || [ "$out" = "$root" ]; then
+    echo "usage: $0 <tools dir> <output dir>" >&2
+    echo "the output dir must not be empty, / or the repository root" >&2
+    exit 2
+fi
 
 sh "$root/scripts/check.sh" "$tools"
 

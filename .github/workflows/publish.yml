@@ -1,0 +1,53 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # workflow_dispatch 는 다른 브랜치에서도 고를 수 있어서, main 이 아니면 dist 를 덮지 않게 막는다.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sh scripts/fetch-tools.sh tools
+      - run: sh scripts/build-dist.sh tools out
+      - name: Push out to the dist branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          SOURCE_SHA: ${{ github.sha }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -eu
+          cd out
+          git init --quiet -b dist
+          git add -- index.json layouts
+          unexpected=$(git ls-files | grep -Ev '^(index\.json|layouts/[^/]+\.json)$' || true)
+          if [ -n "$unexpected" ]; then
+            printf 'unexpected files in out:\n%s\n' "$unexpected" >&2
+            exit 1
+          fi
+          git commit --quiet -m "Publish layouts from $SOURCE_SHA"
+          git log --stat --format='%H %an <%ae> parents:[%P]' -1
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" \
+            push --force "$REPO_URL" HEAD:refs/heads/dist

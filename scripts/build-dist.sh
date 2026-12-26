@@ -8,22 +8,32 @@ if [ "$#" -ne 2 ]; then
 fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 tools=$(CDPATH= cd -- "$1" && pwd)
+out=$2
+while [ "$out" != "/" ] && [ "${out%/}" != "$out" ]; do
+    out=${out%/}
+done
+case "$out" in
+    /*) ;;
+    *) out="$PWD/$out" ;;
+esac
 
 sh "$root/scripts/check.sh" "$tools"
 
 cd -- "$root"
-mkdir -p -- "$2"
-out=$(CDPATH= cd -- "$2" && pwd)
-tmp="$out/index.json.tmp"
-trap 'rm -f -- "$tmp"' EXIT
+mkdir -p -- "$(dirname -- "$out")"
+tmp=$(mktemp -d "$out.tmp.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
-"$tools/calcsmith-index" layouts >"$tmp"
-mkdir -p -- "$out/layouts"
-rm -f -- "$out"/layouts/*.json
+mkdir -- "$tmp/layouts"
+"$tools/calcsmith-index" layouts >"$tmp/index.json"
 for f in layouts/*.json; do
     if [ -f "$f" ]; then
-        cp -- "$f" "$out/layouts/"
+        cp -- "$f" "$tmp/layouts/"
     fi
 done
-mv -- "$tmp" "$out/index.json"
+
+mkdir -p -- "$out"
+rm -rf -- "$out/layouts"
+mv -- "$tmp/layouts" "$out/layouts"
+mv -- "$tmp/index.json" "$out/index.json"

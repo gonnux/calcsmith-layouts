@@ -130,24 +130,55 @@ else
     failures=$((failures + 1))
 fi
 
+# 검사는 통과하고 index 단계만 실패하게 만든 도구로, 이전 결과가 그대로 남는지 본다.
+reset_layouts
+stub="$work/stub-tools"
+mkdir -p "$stub"
+ln -sf -- "$tools/calcsmith-check" "$stub/calcsmith-check"
+cat >"$stub/calcsmith-index" <<STUB
+#!/bin/sh
+n=\$(cat "$stub/count" 2>/dev/null || echo 0)
+echo \$((n + 1)) >"$stub/count"
+if [ "\$n" -ge 1 ]; then exit 1; fi
+exec "$tools/calcsmith-index" "\$@"
+STUB
+chmod +x "$stub/calcsmith-index"
+keep="$work/keep"
+mkdir -p "$keep/layouts"
+printf 'old index\n' >"$keep/index.json"
+printf 'old layout\n' >"$keep/layouts/old.json"
+expect "build-dist.sh fails when the index step fails after the check" 1 -- sh "$repo/scripts/build-dist.sh" "$stub" "$keep"
+if [ "$(cat "$keep/index.json")" = "old index" ] \
+    && [ "$(cat "$keep/layouts/old.json")" = "old layout" ] \
+    && [ "$(ls "$keep/layouts" | wc -l)" -eq 1 ] \
+    && [ "$(ls "$work" | grep -c '^keep')" -eq 1 ]; then
+    echo "PASS  failed build step leaves the existing output folder as it was"
+else
+    echo "FAIL  failed build step changed the output folder or left a temporary folder"
+    ls "$work"
+    failures=$((failures + 1))
+fi
+
+reset_layouts
+mkdir -p "$work/cwd"
+ln -sfn -- "$tools" "$work/stub-tools-real"
+rm -rf -- "$work/cwd/rel-out"
+if (cd "$work/cwd" && sh "$repo/scripts/build-dist.sh" ../stub-tools-real rel-out >"$work/out" 2>&1) \
+    && grep -q '"vat-korea"' "$work/cwd/rel-out/index.json" \
+    && cmp -s -- "$root/layouts/vat-korea.json" "$work/cwd/rel-out/layouts/vat-korea.json" \
+    && [ ! -e "$repo/rel-out" ] && [ "$(ls "$work/cwd" | wc -l)" -eq 1 ]; then
+    echo "PASS  build-dist.sh resolves relative arguments against the current directory"
+else
+    echo "FAIL  build-dist.sh with relative arguments"
+    sed 's/^/      /' "$work/out"
+    failures=$((failures + 1))
+fi
+
 printf '{' >"$repo/layouts/broken.json"
 rm -rf -- "$work/dist-bad"
 expect "build-dist.sh refuses a bad layout" 1 'broken.json' -- sh "$repo/scripts/build-dist.sh" "$tools" "$work/dist-bad"
 if [ -e "$work/dist-bad" ]; then
     echo "FAIL  build-dist.sh created the output folder although the check failed"
-    failures=$((failures + 1))
-fi
-
-# 이전에 만든 결과가 있으면 검사가 실패해도 그대로 남아야 한다.
-rm -f -- "$repo/layouts/broken.json"
-sh "$repo/scripts/build-dist.sh" "$tools" "$work/dist-keep" >/dev/null 2>&1
-cp -- "$work/dist-keep/index.json" "$work/index.before"
-printf '{' >"$repo/layouts/broken.json"
-sh "$repo/scripts/build-dist.sh" "$tools" "$work/dist-keep" >/dev/null 2>&1 || true
-if cmp -s -- "$work/index.before" "$work/dist-keep/index.json" && [ ! -e "$work/dist-keep/index.json.tmp" ]; then
-    echo "PASS  failed build-dist.sh keeps the previous index.json"
-else
-    echo "FAIL  failed build-dist.sh changed the previous output"
     failures=$((failures + 1))
 fi
 

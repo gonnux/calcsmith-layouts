@@ -17,7 +17,7 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 repo="$work/repo"
 mkdir -p "$repo"
-cp -R -- "$root/layouts" "$root/scripts" "$root/tools.version" "$repo/"
+cp -R -- "$root/layouts" "$root/scripts" "$repo/"
 
 failures=0
 
@@ -216,14 +216,51 @@ if [ -e "$work/dist-bad" ]; then
     failures=$((failures + 1))
 fi
 
-VERSION_MSG='tools.version must look like tools-1'
-for bad in "" "tools-" "tools-1x" "v1" "tools-1
-tools-2"; do
-    printf '%s\n' "$bad" >"$repo/tools.version"
-    expect "fetch-tools.sh rejects tools.version '$bad'" 1 "$VERSION_MSG" -- sh "$repo/scripts/fetch-tools.sh" "$work/fetched"
-done
+# fetch-tools.sh 는 로컬에 만든 레포의 tools 브랜치를 상대로 돌려 본다.
+tools_repo="$work/tools-repo"
+make_tools_branch() {
+    rm -rf -- "$tools_repo"
+    git init -q -b tools -- "$tools_repo"
+    for name in "$@"; do
+        printf '#!/bin/sh\necho %s\n' "$name" >"$tools_repo/$name"
+        chmod +x -- "$tools_repo/$name"
+    done
+    git -C "$tools_repo" add -A
+    git -C "$tools_repo" -c user.name=test -c user.email=test@example.invalid commit -q -m tools
+}
+fetch() {
+    CALCSMITH_TOOLS_REPO="file://$tools_repo" sh "$repo/scripts/fetch-tools.sh" "$@"
+}
+
+make_tools_branch calcsmith-check calcsmith-index
+rm -rf -- "$work/fetched"
+expect "fetch-tools.sh fetches both tools" 0 -- fetch "$work/fetched"
+if [ "$("$work/fetched/calcsmith-check" 2>/dev/null)" != "calcsmith-check" ] \
+    || [ "$("$work/fetched/calcsmith-index" 2>/dev/null)" != "calcsmith-index" ] \
+    || [ "$(ls "$work/fetched" | wc -l)" -ne 2 ]; then
+    echo "FAIL  fetch-tools.sh did not leave exactly the two runnable tools"
+    failures=$((failures + 1))
+fi
+
+make_tools_branch calcsmith-check
+rm -rf -- "$work/fetched"
+expect "fetch-tools.sh refuses a tools branch without calcsmith-index" 1 'no usable calcsmith-index' -- fetch "$work/fetched"
 if [ -e "$work/fetched" ]; then
-    echo "FAIL  fetch-tools.sh created the folder before validating tools.version"
+    echo "FAIL  fetch-tools.sh created the folder although a tool was missing"
+    failures=$((failures + 1))
+fi
+
+make_tools_branch calcsmith-check calcsmith-index
+: >"$tools_repo/calcsmith-index"
+git -C "$tools_repo" -c user.name=test -c user.email=test@example.invalid commit -q -a -m empty
+expect "fetch-tools.sh refuses an empty tool" 1 'no usable calcsmith-index' -- fetch "$work/fetched"
+
+rm -rf -- "$tools_repo"
+git init -q -b main -- "$tools_repo"
+git -C "$tools_repo" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m none
+expect "fetch-tools.sh reports a missing tools branch" 1 'download failed' -- fetch "$work/fetched"
+if [ -e "$work/fetched" ] || ls "${TMPDIR:-/tmp}"/calcsmith-tools.* >/dev/null 2>&1; then
+    echo "FAIL  fetch-tools.sh left a folder behind after a failed download"
     failures=$((failures + 1))
 fi
 

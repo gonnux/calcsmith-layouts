@@ -6,42 +6,31 @@ if [ "$#" -ne 1 ]; then
     echo "usage: $0 <tools dir>" >&2
     exit 2
 fi
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# CALCSMITH_TOOLS_REPO 는 scripts/test.sh 가 로컬 레포로 바꿔 넣을 때만 쓴다.
+repo=${CALCSMITH_TOOLS_REPO:-https://github.com/gonnux/calcsmith-layouts.git}
 
-version=$(cat -- "$root/tools.version") || {
-    echo "cannot read tools.version" >&2
-    exit 1
-}
-case "$version" in
-    tools-[0-9]*) ;;
-    *)
-        echo "tools.version must look like tools-1, got: '$version'" >&2
-        exit 1
-        ;;
+case "$1" in
+    /*) dir=$1 ;;
+    *) dir=$PWD/$1 ;;
 esac
-case "${version#tools-}" in
-    *[!0-9]*)
-        echo "tools.version must look like tools-1, got: '$version'" >&2
-        exit 1
-        ;;
-esac
-
-mkdir -p -- "$1"
-dir=$(CDPATH= cd -- "$1" && pwd)
-base="https://github.com/gonnux/calcsmith-layouts/releases/download/$version"
-trap 'rm -f -- "$dir/calcsmith-check.part" "$dir/calcsmith-index.part"' EXIT
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/calcsmith-tools.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
+if ! git clone --quiet --depth 1 --single-branch --branch tools -- "$repo" "$tmp/clone"; then
+    echo "download failed: branch tools of $repo" >&2
+    exit 1
+fi
 for name in calcsmith-check calcsmith-index; do
-    if ! curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
-        --output "$dir/$name.part" "$base/$name"; then
-        echo "download failed: $base/$name" >&2
+    if [ ! -f "$tmp/clone/$name" ] || [ -L "$tmp/clone/$name" ] || [ ! -s "$tmp/clone/$name" ]; then
+        echo "branch tools of $repo has no usable $name" >&2
         exit 1
     fi
-    if [ ! -s "$dir/$name.part" ]; then
-        echo "downloaded file is empty: $base/$name" >&2
-        exit 1
-    fi
+done
+
+mkdir -p -- "$dir"
+for name in calcsmith-check calcsmith-index; do
+    cp -- "$tmp/clone/$name" "$dir/$name.part"
     chmod +x -- "$dir/$name.part"
 done
 for name in calcsmith-check calcsmith-index; do

@@ -1,0 +1,224 @@
+{
+  "format": 1,
+  "name": "부가세 계산기",
+  "description": "사칙연산에 부가세와 공급가 버튼, ㎡를 평으로 바꾸는 함수를 더했습니다",
+  "author": "gonnux",
+  "tags": [
+    "tax",
+    "korea"
+  ],
+  "grid": {
+    "columns": 4,
+    "rows": 6
+  },
+  "buttons": [
+    {
+      "row": 0,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "C",
+      "type": "action",
+      "action": "clear"
+    },
+    {
+      "row": 0,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": "(",
+      "type": "insert",
+      "text": "("
+    },
+    {
+      "row": 0,
+      "column": 2,
+      "width": 1,
+      "height": 1,
+      "label": ")",
+      "type": "insert",
+      "text": ")"
+    },
+    {
+      "row": 0,
+      "column": 3,
+      "width": 1,
+      "height": 1,
+      "label": "⌫",
+      "type": "action",
+      "action": "backspace"
+    },
+    {
+      "row": 1,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "7",
+      "type": "insert",
+      "text": "7"
+    },
+    {
+      "row": 1,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": "8",
+      "type": "insert",
+      "text": "8"
+    },
+    {
+      "row": 1,
+      "column": 2,
+      "width": 1,
+      "height": 1,
+      "label": "9",
+      "type": "insert",
+      "text": "9"
+    },
+    {
+      "row": 1,
+      "column": 3,
+      "width": 1,
+      "height": 1,
+      "label": "÷",
+      "type": "insert",
+      "text": "÷"
+    },
+    {
+      "row": 2,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "4",
+      "type": "insert",
+      "text": "4"
+    },
+    {
+      "row": 2,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": "5",
+      "type": "insert",
+      "text": "5"
+    },
+    {
+      "row": 2,
+      "column": 2,
+      "width": 1,
+      "height": 1,
+      "label": "6",
+      "type": "insert",
+      "text": "6"
+    },
+    {
+      "row": 2,
+      "column": 3,
+      "width": 1,
+      "height": 1,
+      "label": "×",
+      "type": "insert",
+      "text": "×"
+    },
+    {
+      "row": 3,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "1",
+      "type": "insert",
+      "text": "1"
+    },
+    {
+      "row": 3,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": "2",
+      "type": "insert",
+      "text": "2"
+    },
+    {
+      "row": 3,
+      "column": 2,
+      "width": 1,
+      "height": 1,
+      "label": "3",
+      "type": "insert",
+      "text": "3"
+    },
+    {
+      "row": 3,
+      "column": 3,
+      "width": 1,
+      "height": 1,
+      "label": "−",
+      "type": "insert",
+      "text": "−"
+    },
+    {
+      "row": 4,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "0",
+      "type": "insert",
+      "text": "0"
+    },
+    {
+      "row": 4,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": ".",
+      "type": "insert",
+      "text": "."
+    },
+    {
+      "row": 4,
+      "column": 2,
+      "width": 1,
+      "height": 1,
+      "label": "=",
+      "type": "action",
+      "action": "evaluate"
+    },
+    {
+      "row": 4,
+      "column": 3,
+      "width": 1,
+      "height": 1,
+      "label": "+",
+      "type": "insert",
+      "text": "+"
+    },
+    {
+      "row": 5,
+      "column": 0,
+      "width": 1,
+      "height": 1,
+      "label": "부가세",
+      "type": "run",
+      "script": "return x * 1.1"
+    },
+    {
+      "row": 5,
+      "column": 1,
+      "width": 1,
+      "height": 1,
+      "label": "공급가",
+      "type": "run",
+      "script": "return x / 1.1"
+    },
+    {
+      "row": 5,
+      "column": 2,
+      "width": 2,
+      "height": 1,
+      "label": "㎡→평",
+      "type": "insert",
+      "text": "pyeong(",
+      "script": "function pyeong(m2) return m2 / 3.3058 end"
+    }
+  ]
+}

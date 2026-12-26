@@ -191,9 +191,15 @@ fi
 # 레포 루트나 / 를 출력 폴더로 받으면 layouts/ 를 지워 버리므로 시작 전에 거절해야 한다.
 reset_layouts
 layouts_id=$(ls -di "$repo/layouts")
+# 거절이 빠진 스크립트가 / 에 쓰지 못하게, 검사가 언제나 실패하는 도구를 준다.
+mkdir -p -- "$work/failing-tools"
+for name in calcsmith-check calcsmith-index; do
+    printf '#!/bin/sh\nexit 1\n' >"$work/failing-tools/$name"
+    chmod +x -- "$work/failing-tools/$name"
+done
 for case_out in "" / . scripts/..; do
     expect "build-dist.sh refuses output '$case_out'" 2 'usage' -- \
-        sh -c 'cd "$1" && sh scripts/build-dist.sh "$2" "$3"' _ "$repo" "$tools" "$case_out"
+        sh -c 'cd "$1" && sh scripts/build-dist.sh "$2" "$3"' _ "$repo" "$work/failing-tools" "$case_out"
     if [ "$(ls -di "$repo/layouts")" != "$layouts_id" ] \
         || ! cmp -s -- "$root/layouts/vat-korea.json" "$repo/layouts/vat-korea.json" \
         || [ -e "$repo/index.json" ]; then

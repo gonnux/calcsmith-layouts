@@ -5,7 +5,7 @@ A layout is one JSON file: a grid of buttons whose behavior is Lua script.
 
 ## Get a layout in the app
 
-In the app, open the "Browse shared layouts" screen, pick a layout and download it.
+In the app, open the ⋮ menu → Layouts → Browse shared layouts, pick a layout and download it.
 It is added to your layout list like a file you imported yourself.
 
 ## Share your own

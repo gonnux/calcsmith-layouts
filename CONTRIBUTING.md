@@ -21,7 +21,7 @@ lowercase letters and digits, with single hyphens between them. `Bad_Name.json` 
 
 ## What the automatic check looks at
 
-The check runs `calcsmith-index` and `calcsmith-check`, the same programs the app is built with.
+The check runs `calcsmith-index` and `calcsmith-check`, which are built from the same parsing code the app uses.
 It fails when:
 
 - the folder has anything that is not a regular file named `<id>.json`, or a file over the size limit
